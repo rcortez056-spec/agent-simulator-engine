@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agent Orchestration Simulator — Enterprise Console</title>
+  <style>
+    :root {
+      --bg-dark: #090a0f;
+      --panel-bg: rgba(18, 20, 29, 0.85);
+      --panel-border: rgba(255, 255, 255, 0.08);
+      --accent-orange: #f97316;
+      --accent-purple: #a855f7;
+      --accent-cyan: #38bdf8;
+      --accent-green: #34d399;
+      --accent-red: #f87171;
+      --text-main: #f3f4f6;
+      --text-muted: #6b7280;
+      --font-mono: 'JetBrains Mono', 'Fira Code', 'Monaco', monospace;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg-dark);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, 'Inter', sans-serif;
+      padding: 16px;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    /* Fixed Responsive Header */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      padding: 16px 20px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      margin-bottom: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 240px;
+    }
+
+    .brand-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, var(--accent-orange), var(--accent-purple));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 16px;
+      color: #fff;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .brand-subtitle {
+      font-size: 10px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+
+    .system-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+
+    .metric-item {
+      color: var(--text-muted);
+    }
+
+    .metric-value {
+      color: var(--text-main);
+      font-weight: 600;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      background: rgba(52, 211, 153, 0.1);
+      border: 1px solid rgba(52, 211, 153, 0.2);
+      border-radius: 20px;
+      color: var(--accent-green);
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .pulse-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent-green);
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; box-shadow: 0 0 8px var(--accent-green); }
+      50% { opacity: 0.3; }
+    }
+
+    /* Compact Controls */
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    button {
+      padding: 10px 14px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--panel-border);
+      color: var(--text-main);
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 12px;
+      font-family: var(--font-mono);
+      transition: all 0.2s;
+      text-align: center;
+    }
+
+    button:hover {
+      border-color: var(--accent-orange);
+      color: var(--accent-orange);
+    }
+
+    button.btn-danger:hover {
+      border-color: var(--accent-red);
+      color: var(--accent-red);
+    }
+
+    /* Responsive SVG Viewport */
+    .viewport {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .viewport-header {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    #flowSvg {
+      width: 100%;
+      height: auto;
+      max-height: 180px;
+    }
+
+    /* Agent Grid & Console */
+    .agents-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .agent-card {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 14px;
+    }
+
+    .agent-card.active { border-color: var(--accent-purple); }
+    .agent-card.error { border-color: var(--accent-red); }
+
+    .agent-header {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .agent-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent-orange);
+      text-transform: uppercase;
+    }
+
+    .agent-tag {
+      font-size: 9px;
+      font-family: var(--font-mono);
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-muted);
+    }
+
+    .agent-body {
+      background: #06070a;
+      border: 1px solid rgba(255, 255, 255, 0.04);
+      border-radius: 6px;
+      padding: 8px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--accent-cyan);
+      min-height: 60px;
+      white-space: pre-wrap;
+    }
+
+    .console-wrapper {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .console-header {
+      background: rgba(0, 0, 0, 0.4);
+      padding: 10px 14px;
+      font-size: 10px;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--panel-border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .console-log {
+      padding: 14px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      max-height: 160px;
+      overflow-y: auto;
+      line-height: 1.6;
+    }
+
+    .log-row { display: flex; gap: 8px; }
+    .log-ts { color: var(--text-muted); }
+    .log-msg.info { color: var(--accent-cyan); }
+    .log-msg.success { color: var(--accent-green); }
+    .log-msg.error { color: var(--accent-red); }
+
+    footer {
+      margin-top: 20px;
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header>
+      <div class="brand">
+        <div class="brand-icon">A</div>
+        <div>
+          <div class="brand-title">Agent Orchestration Simulator</div>
+          <div class="brand-subtitle">PRODUCTION ARCHITECTURE DEMO v2.4</div>
+        </div>
+      </div>
+
+      <div class="system-metrics">
+        <div class="metric-item">LATENCY: <span class="metric-value" id="latencyVal">24ms</span></div>
+        <div class="metric-item">PIPELINE: <span class="metric-value">4 NODES</span></div>
+        <div class="status-badge"><span class="pulse-dot"></span> SYSTEM HEALTHY</div>
+      </div>
+    </header>
+
+    <!-- Toolbar Controls -->
+    <div class="controls">
+      <button id="stopBtn">⏸ Pause Flow</button>
+      <button id="injectBtn" class="btn-danger">⚠ Inject Fault Trigger</button>
+      <button id="resetBtn">↻ Reset Pipeline</button>
+    </div>
+
+    <!-- Node Architecture Visualizer -->
+    <div class="viewport">
+      <div class="viewport-header">
+        <span>Dynamic Workflow Topology</span>
+        <span>Real-Time State Engine</span>
+      </div>
+      <svg id="flowSvg" viewBox="0 0 1000 180"></svg>
+    </div>
+
+    <!-- Live Agent Status Grid -->
+    <div class="agents-grid">
+      <div class="agent-card" id="agent-validator">
+        <div class="agent-header">
+          <span class="agent-title">01. Validator</span>
+          <span class="agent-tag" id="validator-tag">IDLE</span>
+        </div>
+        <div class="agent-body" id="validator-output">Ready...</div>
+      </div>
+
+      <div class="agent-card" id="agent-classifier">
+        <div class="agent-header">
+          <span class="agent-title">02. Classifier</span>
+          <span class="agent-tag" id="classifier-tag">IDLE</span>
+        </div>
+        <div class="agent-body" id="classifier-output">Ready...</div>
+      </div>
+
+      <div class="agent-card" id="agent-processor">
+        <div class="agent-header">
+          <span class="agent-title">03. Processor</span>
+          <span class="agent-tag" id="processor-tag">IDLE</span>
+        </div>
+        <div class="agent-body" id="processor-output">Ready...</div>
+      </div>
+
+      <div class="agent-card" id="agent-resolver">
+        <div class="agent-header">
+          <span class="agent-title">04. Resolver</span>
+          <span class="agent-tag" id="resolver-tag">IDLE</span>
+        </div>
+        <div class="agent-body" id="resolver-output">Ready...</div>
+      </div>
+    </div>
+
+    <!-- Execution Log -->
+    <div class="console-wrapper">
+      <div class="console-header">
+        <span>EXECUTION AUDIT LOG</span>
+        <span>STREAM: stdout</span>
+      </div>
+      <div class="console-log" id="log"></div>
+    </div>
+
+    <footer>
+      <span>Designed by <b>Ramon Cortez</b> · AI Architect</span>
+      <span>San Diego, CA</span>
+    </footer>
+  </div>
+
+  <script>
+    const svg = document.getElementById('flowSvg');
+    const stopBtn = document.getElementById('stopBtn');
+    const injectBtn = document.getElementById('injectBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const log = document.getElementById('log');
+    const latencyVal = document.getElementById('latencyVal');
+
+    let running = true;
+    let cycle = 0;
+    let shouldInjectError = false;
+    let agentStates = {
+      validator: { active: false, status: 'IDLE' },
+      classifier: { active: false, status: 'IDLE' },
+      processor: { active: false, status: 'IDLE' },
+      resolver: { active: false, status: 'IDLE' }
+    };
+    let logs = [];
+
+    function addLog(msg, type = 'info') {
+      const timestamp = new Date().toISOString().split('T')[1].slice(0, 8);
+      logs.push({ timestamp, msg, type });
+      if (logs.length > 50) logs.shift();
+      updateLog();
+    }
+
+    function updateLog() {
+      log.innerHTML = logs.map(l => `
+        <div class="log-row">
+          <span class="log-ts">[${l.timestamp}]</span>
+          <span class="log-msg ${l.type}">${l.msg}</span>
+        </div>
+      `).join('');
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function updateAgentCard(agent, status, outputText, tagText) {
+      const card = document.getElementById(`agent-${agent}`);
+      const outputEl = document.getElementById(`${agent}-output`);
+      const tagEl = document.getElementById(`${agent}-tag`);
+      
+      outputEl.textContent = outputText;
+      tagEl.textContent = tagText || status.toUpperCase();
+
+      if (status === 'active') {
+        card.className = 'agent-card active';
+        agentStates[agent].active = true;
+      } else if (status === 'error') {
+        card.className = 'agent-card error';
+        agentStates[agent].active = false;
+      } else {
+        card.className = 'agent-card';
+        agentStates[agent].active = false;
+      }
+    }
+
+    function drawFlow() {
+      const nodes = [
+        { id: 'validator', label: 'Validator', x: 120 },
+        { id: 'classifier', label: 'Classifier', x: 370 },
+        { id: 'processor', label: 'Processor', x: 620 },
+        { id: 'resolver', label: 'Resolver', x: 870 }
+      ];
+
+      let svgHTML = `
+        <defs>
+          <linearGradient id="lineGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stop-color="#f97316" />
+            <stop offset="100%" stop-color="#a855f7" />
+          </linearGradient>
+        </defs>
+      `;
+
+      // Draw connection channels
+      for (let i = 0; i < nodes.length - 1; i++) {
+        const curr = nodes[i];
+        const next = nodes[i + 1];
+        const isActive = agentStates[curr.id].active;
+
+        svgHTML += `
+          <line x1="${curr.x + 80}" y1="90" x2="${next.x - 80}" y2="90" 
+                stroke="${isActive ? 'url(#lineGrad)' : 'rgba(255, 255, 255, 0.1)'}" 
+                stroke-width="${isActive ? '3' : '2'}" 
+                stroke-dasharray="${isActive ? 'none' : '4 4'}"/>
+        `;
+      }
+
+      // Draw Node Cards
+      nodes.forEach((n, idx) => {
+        const isActive = agentStates[n.id].active;
+        const strokeColor = isActive ? '#a855f7' : 'rgba(255, 255, 255, 0.15)';
+        const fillColor = isActive ? 'rgba(168, 85, 247, 0.1)' : 'rgba(18, 20, 29, 0.9)';
+
+        svgHTML += `
+          <g transform="translate(${n.x - 70}, 45)">
+            <rect width="140" height="90" rx="8" fill="${fillColor}" stroke="${strokeColor}" stroke-width="1.5"/>
+            <text x="70" y="32" text-anchor="middle" fill="${isActive ? '#f97316' : '#6b7280'}" font-size="10" font-family="monospace" font-weight="700">NODE 0${idx + 1}</text>
+            <text x="70" y="54" text-anchor="middle" fill="#f3f4f6" font-size="12" font-weight="600">${n.label}</text>
+            <circle cx="70" cy="70" r="3" fill="${isActive ? '#a855f7' : '#374151'}"/>
+          </g>
+        `;
+      });
+
+      svg.innerHTML = svgHTML;
+    }
+
+    async function runSimulation() {
+      if (!running) return;
+
+      cycle++;
+      const cycleId = `CYC-${String(cycle).padStart(4, '0')}`;
+      latencyVal.textContent = `${Math.floor(Math.random() * 15 + 18)}ms`;
+
+      // 1. Validator
+      updateAgentCard('validator', 'active', `{\n  "payload": "validating",\n  "cycle": "${cycleId}"\n}`, 'RUNNING');
+      drawFlow();
+      await new Promise(r => setTimeout(r, 400));
+
+      if (shouldInjectError) {
+        updateAgentCard('validator', 'error', `{\n  "error": "Schema Mismatch",\n  "status": 400\n}`, 'FAILED');
+        addLog(`${cycleId}: Schema mismatch detected by Validator`, 'error');
+        await new Promise(r => setTimeout(r, 500));
+        updateAgentCard('validator', 'active', `{\n  "retry": true,\n  "fallback": "Applied"\n}`, 'RECOVERING');
+        addLog(`${cycleId}: Self-healing fallback triggered`, 'info');
+        await new Promise(r => setTimeout(r, 400));
+        shouldInjectError = false;
+      }
+
+      updateAgentCard('validator', 'idle', `{\n  "status": "passed",\n  "sanitized": true\n}`, 'PASSED');
+      addLog(`${cycleId}: Payload validated successfully`, 'success');
+      drawFlow();
+      await new Promise(r => setTimeout(r, 250));
+
+      // 2. Classifier
+      updateAgentCard('classifier', 'active', `{\n  "evaluating": "tokens",\n  "model": "router-v1"\n}`, 'RUNNING');
+      drawFlow();
+      await new Promise(r => setTimeout(r, 400));
+
+      const types = ['PRIORITY_QUEUE', 'STANDARD_FLOW', 'BATCH_PROCESS'];
+      const selected = types[Math.floor(Math.random() * types.length)];
+      updateAgentCard('classifier', 'idle', `{\n  "route": "${selected}",\n  "confidence": 0.98\n}`, 'ROUTED');
+      addLog(`${cycleId}: Classified route -> ${selected}`, 'success');
+      drawFlow();
+      await new Promise(r => setTimeout(r, 250));
+
+      // 3. Processor
+      updateAgentCard('processor', 'active', `{\n  "executing": "agent_action",\n  "threads": 4\n}`, 'RUNNING');
+      drawFlow();
+      await new Promise(r => setTimeout(r, 450));
+
+      updateAgentCard('processor', 'idle', `{\n  "output": "transformed",\n  "db_sync": "ok"\n}`, 'PROCESSED');
+      addLog(`${cycleId}: Transformation complete`, 'success');
+      drawFlow();
+      await new Promise(r => setTimeout(r, 250));
+
+      // 4. Resolver
+      updateAgentCard('resolver', 'active', `{\n  "finalizing": "state",\n  "audit": "logging"\n}`, 'RUNNING');
+      drawFlow();
+      await new Promise(r => setTimeout(r, 350));
+
+      updateAgentCard('resolver', 'idle', `{\n  "state": "RESOLVED",\n  "code": 200\n}`, 'COMPLETE');
+      addLog(`${cycleId}: Cycle execution closed`, 'success');
+      drawFlow();
+
+      await new Promise(r => setTimeout(r, 1400));
+      if (running) runSimulation();
+    }
+
+    stopBtn.addEventListener('click', () => {
+      running = !running;
+      stopBtn.textContent = running ? '⏸ Pause Flow' : '▶ Resume Flow';
+      if (running) runSimulation();
+    });
+
+    injectBtn.addEventListener('click', () => {
+      shouldInjectError = true;
+      addLog('User injected fault trigger into next cycle', 'error');
+    });
+
+    resetBtn.addEventListener('click', () => {
+      running = false;
+      cycle = 0;
+      logs = [];
+      shouldInjectError = false;
+      ['validator', 'classifier', 'processor', 'resolver'].forEach(a => {
+        updateAgentCard(a, 'idle', 'Ready...', 'IDLE');
+      });
+      addLog('Pipeline reset to initial state', 'info');
+      drawFlow();
+      stopBtn.textContent = '⏸ Pause Flow';
+    });
+
+    addLog('Orchestration engine initialized', 'info');
+    drawFlow();
+    runSimulation();
+  </script>
+</body>
+</html>
